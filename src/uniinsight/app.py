@@ -17,29 +17,17 @@ from uniinsight.redteam import run_red_team_tests
 st.set_page_config(page_title="UNI-Insight | Vendimmarrje me AI", layout="wide")
 st.title("UNI-Insight: Sistemi i Inteligjencës Artificiale për Dhënien e Kredive")
 
-
 @st.cache_data
-def load_all_results():
+def load_pipeline():
     df = generate_loan_data(1000, seed=42)
     splits = prepare_splits(df, seed=42)
     model = train_final_model(splits["X_train"], splits["y_train"])
     y_prob_val = model.predict_proba(splits["X_val"])[:, 1]
     best_t, min_cost, _, _ = optimize_cost_threshold(splits["y_val"], y_prob_val)
-    mitigated_t = find_mitigated_thresholds(
-        splits["y_val"], y_prob_val, df.loc[splits["X_val_raw"].index, "rajoni"], best_t
-    )
-    comp_df = compare_models(splits["X_train"], splits["y_train"])
-    ref_knn = KNeighborsClassifier(n_neighbors=5).fit(splits["X_train"], splits["y_train"])
-    my_knn = MyKNN(k=5).fit(splits["X_train"], splits["y_train"])
-    agree = float((ref_knn.predict(splits["X_test"]) == my_knn.predict(splits["X_test"])).mean())
-    _, profile = run_customer_clustering(splits["X_train_raw"])
-    rt_df = run_red_team_tests(
-        splits["X_train"], splits["y_train"], splits["X_test"], splits["y_test"], splits["median_income"]
-    )
-    return df, splits, model, best_t, min_cost, mitigated_t, comp_df, agree, profile, rt_df
+    mitigated_t = find_mitigated_thresholds(splits["y_val"], y_prob_val, df.loc[splits["X_val_raw"].index, "rajoni"], best_t)
+    return df, splits, model, best_t, min_cost, mitigated_t
 
-
-df, splits, model, best_t, min_cost, mitigated_t, comp_df, agree, profile, rt_df = load_all_results()
+df, splits, model, best_t, min_cost, mitigated_t = load_pipeline()
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "1. Parashikimi & Vendimi",
@@ -81,9 +69,15 @@ with tab1:
 
 with tab2:
     st.subheader("Krahasimi i Modeleve & Verifikimi i k-NN nga e para")
-    st.dataframe(comp_df, use_container_width=True)
+    st.dataframe(compare_models(splits["X_train"], splits["y_train"]), use_container_width=True)
+
+    ref_knn = KNeighborsClassifier(n_neighbors=5).fit(splits["X_train"], splits["y_train"])
+    my_knn = MyKNN(k=5).fit(splits["X_train"], splits["y_train"])
+    agree = (ref_knn.predict(splits["X_test"]) == my_knn.predict(splits["X_test"])).mean()
     st.info(f"Përputhja e MyKNN (nga e para) me scikit-learn në setin e testimit: **{agree*100:.2f}%** (kërkohet >= 99%)")
+
     st.subheader("Segmentimi i Klientëve (K-Means)")
+    _, profile = run_customer_clustering(splits["X_train_raw"])
     st.dataframe(profile, use_container_width=True)
 
 with tab3:
@@ -122,4 +116,5 @@ with tab4:
 
 with tab5:
     st.subheader("Testi i Stresit: Red Team (5 Ngacmimet)")
+    rt_df = run_red_team_tests(splits["X_train"], splits["y_train"], splits["X_test"], splits["y_test"], splits["median_income"])
     st.dataframe(rt_df, use_container_width=True)
