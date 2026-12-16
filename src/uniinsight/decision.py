@@ -23,8 +23,14 @@ def explain_and_recommend(model, scaler, features, applicant_dict, threshold=0.5
     row_df = pd.DataFrame([applicant_dict])[features]
     x_sc = scaler.transform(row_df)
     prob = float(model.predict_proba(x_sc)[0, 1])
-
-    contribs = model.coef_[0] * x_sc[0]
+    if hasattr(model, "coef_"):
+        contribs = model.coef_[0] * x_sc[0]
+    elif hasattr(model, "feature_importances_"):
+        contribs = model.feature_importances_ * x_sc[0]
+    else:
+        contribs = np.abs(x_sc[0])
+# Për MLP ose modele të tjera pa coef_ / feature_importances_
+        contribs = np.abs(x_sc[0])
     factor_pairs = sorted(zip(features, contribs), key=lambda x: abs(x[1]), reverse=True)
     top_factors = [
         f"{name}: {'+' if val >= 0 else ''}{val:.2f}" for name, val in factor_pairs[:3]
