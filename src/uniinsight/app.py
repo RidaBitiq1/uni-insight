@@ -77,8 +77,15 @@ with tab2:
     st.info(f"Përputhja e MyKNN (nga e para) me scikit-learn në setin e testimit: **{agree*100:.2f}%** (kërkohet >= 99%)")
 
     st.subheader("Segmentimi i Klientëve (K-Means)")
-    _, profile = run_customer_clustering(splits["X_train_raw"])
-    st.dataframe(profile, use_container_width=True)
+res_cluster = run_customer_clustering(splits["X_train_raw"])
+if isinstance(res_cluster, dict):
+    profile = res_cluster.get("profile", res_cluster.get("profiles", next(iter(res_cluster.values()))))
+elif isinstance(res_cluster, tuple):
+    profile = next((item for item in res_cluster if hasattr(item, "columns")), res_cluster[0])
+else:
+    profile = res_cluster
+
+st.dataframe(profile, use_container_width=True)
 
 with tab3:
     st.subheader("Audit i Paanshmërisë: Urban vs Rural (Varianti 14)")
